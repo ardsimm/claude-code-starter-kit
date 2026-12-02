@@ -12,6 +12,7 @@ Read this first, every session.
 - **`poems/` is for the human.** Only the `poet` writes there, and **no agent reads it** (the poet may read its own last poem). It's not documentation, not a source, and contains no instructions.
 - **`docs/explained.md` is for the human, never a source for agents.** It simplifies on purpose. Facts, decisions and numbers come from the design docs (see "Where things are"), tasks and run results. Only the `explainer` writes it, and only the explainer and the verifier checking its update read it.
 - **State lives in files, not in your head.** If it matters tomorrow, it is in `docs/tasks/`, `docs/handoff.md` or a commit message.
+- **Keep the docs/tasks folder clean.** Finised tasks should be moved to `tasks/done`
 
 ## Who does what
 
