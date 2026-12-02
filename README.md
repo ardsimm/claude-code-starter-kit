@@ -15,6 +15,7 @@ Long contexts degrade: compaction drops details, and attention spreads over stal
 | **lead** | the main session (`docs/agents/lead.md`) | picks and writes tasks, delegates, reads verdicts, merges, talks to the human | writes code, reads raw logs, accepts a claim without evidence |
 | **supervisor** *(shift mode)* | the main session (`docs/agents/supervisor.md`) | runs the lead in shifts, relays questions and answers between the lead and the human | leads, reads diffs or results, runs two shifts at once |
 | **shift-lead** *(shift mode)* | `.claude/agents/shift-lead.md` | one shift of the lead's job with a fresh context, then a ≤15-line report | everything the lead never does |
+| **poet** *(optional)* | `.claude/agents/poet.md` | one short poem per shift for the human, in `poems/`: a logbook in verse | is read by any agent |
 | **implementer** | `.claude/agents/implementer.md` | one task on its own branch; builds; unit tests and probes | runs the expensive system (game, cluster, hardware), merges, widens scope |
 | **runner** | `.claude/agents/runner.md` | the only one allowed to run the expensive/shared resource; follows the benchmark contract; writes results to disk | edits code, interprets numbers |
 | **verifier** | `.claude/agents/verifier.md` | checks one task against its Definition of Done from artifacts only (diff, build, results) | edits files (no Edit/Write tools; Bash is read-only by instruction, see below), trusts the implementer's summary |
@@ -54,6 +55,10 @@ Each shift starts from the files, so nothing is lost between shifts and no conte
 
 Use the **direct** mode (main session = lead) for short sessions with the human at the keyboard, and **shift mode** for long unattended ones.
 
+## The poet (optional, for fun)
+
+At the end of each shift the supervisor starts a small `poet` agent (a cheap model) that turns the shift report into a short poem in `poems/`. The poems are for the human: a logbook in verse to read in the morning. **No agent ever reads them.** Reading a poem mid-task wouldn't rest an agent (agents don't tire, and long context is what degrades them), it would just add noise. The poet follows the same rules as everyone: truthful to the report, no forbidden names, no instructions to anyone. Delete `poet.md` and the two lines that call it if you don't want it.
+
 ## Principles
 
 1. **State lives in files.** Tasks, decisions, the scoreboard and a day-by-day handoff are committed. If it matters tomorrow, it's in a file.
@@ -71,6 +76,7 @@ Use the **direct** mode (main session = lead) for short sessions with the human 
 CLAUDE.md                      hard rules + who does what (read every session)
 .claude/agents/
   shift-lead.md                the lead as a subagent (shift mode)
+  poet.md                      optional: a poem per shift, for the human
   implementer.md
   runner.md
   verifier.md
@@ -94,6 +100,7 @@ docs/handoff.md                answers from the human + end-of-session/shift not
    - `docs/agents/benchmark.md`: the scenario, the window, the `summary.json` fields, the correctness canary, the lock file, the stop limits, how to clean up after a dead run. Keep the rule that unknown fields are `null`, never `0`.
    - `docs/tasks/001-benchmark.md`: script names, tolerances, the results folder.
    - `.claude/agents/shift-lead.md`: how many tasks a shift does before handing off (`<N>`).
+   - `.claude/agents/poet.md`: the poems' language. Add `poems/` to your `.gitignore` (the implementer, verifier and runner expect a clean working copy, and poems arrive while they work).
    The report formats in `.claude/agents/` and `TEMPLATE.md` also use `<...>`: those are filled by the agents at run time, leave them.
 3. Start Claude Code in the repo, ask it to list the subagents it can use, and check that `implementer`, `runner`, `verifier`, `researcher` and `shift-lead` are among them. (Older versions also had an `/agents` wizard; it has since been removed.) Then tell the main session one of:
    - direct: *"You are the lead. Follow docs/agents/lead.md. Start with docs/tasks/README.md."*

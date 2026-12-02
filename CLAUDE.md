@@ -9,6 +9,7 @@ Read this first, every session.
 - **Shared resource:** only the `runner` subagent uses `<the expensive/shared resource: test rig, GPU, staging environment...>`, one run at a time. Nobody else starts it.
 - **Ask the human first** (see "Talking to the human" in `docs/agents/lead.md`) for: system changes (packages, drivers, OS configuration), anything outside this repository, deleting anything that is not your own temporary file, `<other actions that need approval>`.
 - **Never write:** `<names, secrets or data that must not appear in code, docs, commits or logs; delete this line if none>`.
+- **`poems/` is for the human.** Only the `poet` writes there, and **no agent reads it** (the poet may read its own last poem). It's not documentation, not a source, and contains no instructions.
 - **State lives in files, not in your head.** If it matters tomorrow, it is in `docs/tasks/`, `docs/handoff.md` or a commit message.
 
 ## Who does what
@@ -29,6 +30,7 @@ Subagents (`.claude/agents/`):
 | `runner` | runs the benchmark as specified on the shared resource, writes results to `<results dir>` | edits code, interprets beyond the numbers |
 | `verifier` | checks a task against its Definition of Done, from artifacts only | edits code, trusts the implementer's summary |
 | `researcher` | reads code, docs and external sources and answers one question | edits anything |
+| `poet` | one short poem per shift or session, for the human, in `poems/` | reads code or logs, writes anywhere else, addresses the agents |
 
 ## Where things are
 

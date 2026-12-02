@@ -35,7 +35,7 @@ FAIL → decide: retry with the verdict, rewrite the task, or drop it (write why
 - **Decision needed, or something they'd want to know now** (a milestone reached, something unstable or dangerous, blocked on everything): notify them through whatever channel this setup has (e.g. a push-notification tool). One line, leading with the action. Then put the full question in the chat and in the task file.
 - Don't wait idle for an answer: continue with tasks that are useful whatever they decide.
 - **Read "Answers from the human"** in `docs/handoff.md` when you start and at every task boundary. Apply what's new and mark it applied (date and how).
-- End of session: update `docs/handoff.md` (what changed, numbers, what's next) and the task index.
+- End of session: update `docs/handoff.md` (what changed, numbers, what's next) and the task index. In direct mode, then start `poet` with a 5-line summary of the session. In shift mode the supervisor does it: don't.
 
 ## Running as a shift
 
