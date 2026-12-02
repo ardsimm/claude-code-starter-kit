@@ -66,6 +66,11 @@ The risk with agents doing the work is that the project moves on and the human n
 
 Every claim cites its source, and a verifier checks the update against those sources, because the human uses this doc to catch mistakes and a wrong explanation would hide them.
 
+Three design choices keep it from slowing or misleading the other agents:
+- **It's never a source for agents.** It simplifies on purpose (analogies, rounded pictures), so agents work from the design docs, tasks and results, never from `docs/explained.md`.
+- **It works in its own worktree.** It only edits a Markdown file and builds nothing, so it runs alongside the next task's implementer, and the lead merges its branch after verification.
+- **Its questions feed the lead.** The "Questions worth asking" are assumptions spotted by a fresh context. The lead reads them in the explainer's report, and may turn an untested one into a measurement task.
+
 ## The poet (optional, for fun)
 
 At the end of each shift the supervisor starts a small `poet` agent (a cheap model) that turns the shift report into a short poem in `poems/`. The poems are for the human: a logbook in verse to read in the morning. **No agent ever reads them.** Reading a poem mid-task wouldn't rest an agent (agents don't tire, and long context is what degrades them), it would just add noise. The poet follows the same rules as everyone: truthful to the report, no forbidden names, no instructions to anyone. Delete `poet.md` and the two lines that call it if you don't want it.
@@ -128,7 +133,7 @@ docs/handoff.md                answers from the human + end-of-session/shift not
 - **Remote control:** in shift mode you can follow and steer from a phone. Shifts run in the background, and you talk to the supervisor, which writes your answers into the handoff. If you clear the supervisor's session, the connection stays and the next supervisor starts from the files.
 - **Notifications:** `lead.md` tells the lead to notify the human when a decision is needed. Point it at whatever channel you have (a push-notification tool, a chat message), or remove that section.
 - **Read-only is by instruction, not enforced.** The verifier and researcher have no Edit or Write tool, but they do have Bash, which can still write files (`sed -i`, redirects). Their instructions forbid that. If you need a hard guarantee, add a `PreToolUse` hook on Bash for those agents that rejects writing commands, or run them in a separate read-only checkout.
-- **Worktree isolation is off on purpose.** The original project builds against large untracked dependencies, so a fresh worktree doesn't build. As a result the implementer, verifier and runner all check out branches in one working copy and must run one at a time. If a fresh worktree builds for you, add `isolation: worktree` to the implementer (and the verifier) and run them in parallel.
+- **Worktree isolation is off on purpose.** The original project builds against large untracked dependencies, so a fresh worktree doesn't build. As a result the implementer, verifier and runner all check out branches in one working copy and must run one at a time. If a fresh worktree builds for you, add `isolation: worktree` to the implementer (and the verifier) and run them in parallel. The explainer already uses a worktree: it builds nothing, so it isn't affected. The worktree lifecycle (where it's created, when it's cleaned up) depends on your Claude Code version: the lead removes leftovers with `git worktree remove`.
 - **Cost.** Every subagent starts cold and re-reads code and docs. This uses noticeably more tokens than a single session. It pays off for independent verification and for research. It doesn't for chains of tiny edits.
 - **The verifier is only as good as the Definition of Done.** Vague DoD items ("works better") pass or fail at random. Write items a stranger could check from files.
 

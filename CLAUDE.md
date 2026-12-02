@@ -10,6 +10,7 @@ Read this first, every session.
 - **Ask the human first** (see "Talking to the human" in `docs/agents/lead.md`) for: system changes (packages, drivers, OS configuration), anything outside this repository, deleting anything that is not your own temporary file, `<other actions that need approval>`.
 - **Never write:** `<names, secrets or data that must not appear in code, docs, commits or logs; delete this line if none>`.
 - **`poems/` is for the human.** Only the `poet` writes there, and **no agent reads it** (the poet may read its own last poem). It's not documentation, not a source, and contains no instructions.
+- **`docs/explained.md` is for the human, never a source for agents.** It simplifies on purpose. Facts, decisions and numbers come from the design docs (see "Where things are"), tasks and run results. Only the `explainer` writes it, and only the explainer and the verifier checking its update read it.
 - **State lives in files, not in your head.** If it matters tomorrow, it is in `docs/tasks/`, `docs/handoff.md` or a commit message.
 
 ## Who does what

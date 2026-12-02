@@ -25,14 +25,15 @@ FAIL → decide: retry with the verdict, rewrite the task, or drop it (write why
 ```
 
 **Explaining (after a merge).** If the task says `Explain: yes`:
-1. Start `explainer` with the task file and the merge commit.
-2. If it committed something, start `verifier` on that commit: *"Check the diff of the explained doc in `<sha>` against the sources it cites. Is every claim supported? Is any guess written as fact? Is any analogy unlabeled?"*
-3. On FAIL, start the explainer again with the verdict.
+1. Start `explainer` with the task file and the merge commit. It works in its own worktree, so **start the next task's implementer right away**: they don't share a working copy. Run one explainer at a time.
+2. If it reports a branch, start `verifier` on it: *"Check the diff of `docs/explained.md` on `explain/<...>` against the sources it cites (`git show`, no checkout). Is every claim supported? Is any guess written as fact? Is any analogy unlabeled?"*
+3. On PASS, merge `explain/<...>` into `<main branch>` **without touching the working copy**, which may be busy with the next task: `git fetch . explain/<...>:<main branch>` fast-forwards it when `<main branch>` isn't checked out and hasn't moved. If it moved, wait until the working copy is free and merge normally (docs only, trivial). Then delete the branch, and remove the explainer's worktree if it's still there (`git worktree list`, `git worktree remove`). On FAIL, start the explainer again with the verdict.
+4. **Read its QUESTIONS ADDED.** They are assumptions the design rests on, written by a fresh context. If one is untested and the project depends on it, write a measurement task, or a note for the human under "Waiting on the human". You decide which, not the explainer.
 
-Do this before the next task: the human relies on that doc to keep up, and a wrong explanation is worse than none. When the human asks for an explanation (in "Answers from the human"), start the explainer with their question, then verify the same way.
+Merge the explanation before the task after next starts: the human relies on that doc to keep up, and a wrong explanation is worse than none. When the human asks for an explanation (in "Answers from the human"), start the explainer with their question, then verify and merge the same way.
 
 - **Serialize** anything that uses the shared resource. The benchmark script's lock enforces it, but don't plan around the lock: send one runner at a time.
-- **One agent in the working copy at a time.** The implementer, verifier, runner and explainer all use the working copy (checkouts, builds, commits), so with a single working copy they run one after another, never side by side. They can only overlap if each has its own working copy that builds (see the README's note on worktrees). `researcher` doesn't check anything out: run it in parallel freely.
+- **One agent in the working copy at a time.** The implementer, verifier and runner all use the working copy (checkouts, builds, commits), so with a single working copy they run one after another, never side by side. They can only overlap if each has its own working copy that builds (see the README's note on worktrees). `researcher` doesn't check anything out, and `explainer` has its own worktree: run them in parallel freely.
 - **Merging.** You merge only when it is clean: a fast-forward, or a merge with no conflicts that you then build. If the task branch conflicts with `<main branch>`, or `<main branch>` moved in a way that touches the task's files, don't resolve it yourself: send it back to the implementer ("rebase `task/NNN-slug` onto `<main branch>` @ `<sha>`, rebuild, rerun tests"), then run the static verifier again. A rebase that changes runtime behavior needs a new runner benchmark before you merge.
 - Give each subagent **the task file path and nothing it can read itself**. Don't paste context: the files are the context.
 - Keep subagent prompts short: "Task `docs/tasks/004-slug.md`. Branch from `<main branch>` at `<sha>`. Report as your instructions say."
