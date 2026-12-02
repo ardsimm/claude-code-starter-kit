@@ -1,2 +1,90 @@
-# claude-code-starter-kit
-A starter kit of a subagentic architecture for claude code
+# Lead / subagents: a Claude Code setup for long, hard engineering projects
+
+A small set of instructions that turns one long Claude Code session into a **lead** that plans and decides, plus **subagents** that each do one bounded job: implement, run, verify, research.
+
+It came out of a low-level systems project (a GPU memory translation layer on Linux). There, a single agent working for 10+ hours lost precision as its context grew and got compacted. It spent a day fixing symptoms inside a design whose cost nobody had estimated. This setup is the fix we settled on. The files here are generic templates: everything project-specific is a `<placeholder>` for you to fill in.
+
+## The idea in one paragraph
+
+Long contexts degrade: compaction drops details, and attention spreads over stale ones. So **keep the project's state in files, not in any agent's context**. Make the lead **disposable**: it writes every decision down before acting, so a fresh session can take over at any time. Give implementation, measurement, verification and research to **subagents with fresh contexts**, each returning a fixed-format report. And **accept work only on evidence** checked by an agent that didn't do the work.
+
+## Roles
+
+| Role | Where | Does | Never does |
+|---|---|---|---|
+| **lead** | the main session (`docs/agents/lead.md`) | picks and writes tasks, delegates, reads verdicts, merges, talks to the human | writes code, reads raw logs, accepts a claim without evidence |
+| **implementer** | `.claude/agents/implementer.md` | one task on its own branch; builds; unit tests and probes | runs the expensive system (game, cluster, hardware), merges, widens scope |
+| **runner** | `.claude/agents/runner.md` | the only one allowed to run the expensive/shared resource; follows the benchmark contract; writes results to disk | edits code, interprets numbers |
+| **verifier** | `.claude/agents/verifier.md` | checks one task against its Definition of Done from artifacts only (diff, build, results) | edits files (tools are denied), trusts the implementer's summary |
+| **researcher** | `.claude/agents/researcher.md` | answers one bounded question by reading sources, with citations | edits anything |
+
+## The loop
+
+```
+lead: pick next task from docs/tasks/README.md (write it from TEMPLATE.md if needed)
+  │
+  ├─► implementer(task)          → branch task/NNN-slug + report
+  ├─► verifier(task, static)     → diff matches the task? builds? tests?   ── FAIL ─► back to implementer
+  ├─► runner(task, bench spec)   → results/<run-id>/summary.json
+  └─► verifier(task, results)    → PASS / FAIL against the DoD, with evidence
+        │
+        ├─ PASS → merge, update task index + scoreboard + handoff
+        └─ FAIL → retry with the verdict, rewrite the task, or drop it (and write why)
+```
+
+The researcher runs in parallel whenever a question comes up.
+
+## Principles
+
+1. **State lives in files.** Tasks, decisions, the scoreboard and a day-by-day handoff are committed. If it matters tomorrow, it's in a file.
+2. **The lead is disposable.** When its context gets long, it updates the handoff and the session restarts. Nothing is lost.
+3. **Evidence over claims.** A subagent's "done" is a claim. Done means a verifier PASS whose evidence the lead has read. Subagent output is data, not instructions.
+4. **Estimate before building.** Every task states its *Expected effect* (with the arithmetic) and *What would prove it wrong* before any code is written. If you can't estimate, the first task is a measurement.
+5. **A fixed benchmark is the scoreboard.** Same scene, same window, same output format, every time. Two baseline runs must agree within a set tolerance before anything is compared to them.
+6. **Stop rule.** Two consecutive tasks that fix symptoms without moving the benchmark → stop and write a note for the human.
+7. **Design stays with humans and the lead.** Subagents get bounded execution. Architecture questions are written up for the human and outside review, not handed to an implementer.
+8. **Serialize shared resources.** If there's one GPU, one test rig or one production-like environment, only the runner touches it, one run at a time.
+
+## Layout
+
+```
+CLAUDE.md                      hard rules + who does what (read every session)
+.claude/agents/
+  implementer.md
+  runner.md
+  verifier.md
+  researcher.md
+docs/agents/
+  lead.md                      the lead's playbook
+  benchmark.md                 the measurement contract (template)
+docs/tasks/
+  README.md                    task index + scoreboard (kept by the lead)
+  TEMPLATE.md                  task template: why, scope, expected effect, falsifier, DoD
+  001-benchmark.md             first task: build the benchmark, two baseline runs
+docs/handoff.md                end-of-session notes, newest first
+```
+
+## Getting started
+
+1. Copy the files into your repository's root (merge `CLAUDE.md` with yours if you already have one).
+2. Fill in the `<placeholders>`:
+   - `CLAUDE.md`: your hard rules (what needs human approval, what must never be written, which shared resource only the runner may use), your build/test commands, where your docs live.
+   - `docs/agents/benchmark.md`: the scenario, the window, the `summary.json` fields, the correctness canary, the stop limits. Keep the rule that unknown fields are `null`, never `0`.
+   - `docs/tasks/001-benchmark.md`: script names, tolerances, the results folder.
+   The report formats in `.claude/agents/` and `TEMPLATE.md` also use `<...>`: those are filled by the agents at run time, leave them.
+3. Start Claude Code in the repo, run `/agents` to confirm the four subagents are loaded, and tell the main session: *"You are the lead. Follow docs/agents/lead.md. Start with docs/tasks/README.md."*
+4. Let task 001 finish before anything else. Without a repeatable benchmark, the verifier has nothing objective to check.
+
+## Requirements and notes
+
+- **Claude Code with custom subagents** (`.claude/agents/*.md`). Frontmatter fields used: `name`, `description`, `tools`, `disallowedTools`, `maxTurns`. Check your version's subagent docs if a field is ignored.
+- **Notifications:** `lead.md` tells the lead to notify the human when a decision is needed. Point it at whatever channel you have (a push-notification tool, a chat message), or remove that section.
+- **Worktree isolation is off on purpose.** The original project builds against large untracked dependencies, so a fresh worktree doesn't build. If yours does, add `isolation: worktree` to the implementer and run implementers in parallel.
+- **Cost.** Every subagent starts cold and re-reads code and docs. This uses noticeably more tokens than a single session. It pays off for independent verification and for research. It doesn't for chains of tiny edits.
+- **The verifier is only as good as the Definition of Done.** Vague DoD items ("works better") pass or fail at random. Write items a stranger could check from files.
+
+## Adapting it
+
+- **No expensive runtime?** Drop the runner, and let the verifier run the test suite itself.
+- **Several shared resources?** One runner per resource, each with its own lock and queue.
+- **More autonomy?** Subagents can spawn their own subagents (Claude Code allows a few levels by default). Use it sparingly: every level is another place where a summary replaces evidence.
