@@ -10,7 +10,7 @@ Without one repeatable measurement, runs can't be compared, fixes get judged by 
 
 ## What to change
 
-1. `<tools/bench.sh>` (or equivalent): implements `docs/agents/benchmark.md` end to end. It starts the workload, detects the start event, measures the window, writes `<results dir>/<run-id>/`, and leaves the shared resource free.
+1. `<tools/bench.sh>` (or equivalent): implements `docs/agents/benchmark.md` end to end. It takes the lock, starts the workload, detects the start event, measures the window, writes `<results dir>/<run-id>/`, and leaves the shared resource free and the lock released, on success and on failure (trap on exit).
 2. A periodic sampler for the resource metrics the contract lists, started and stopped by the script.
 3. A summarizer that builds `summary.json` from logs and samples. Missing fields are `null`.
 4. The canary capture and comparison.
@@ -32,8 +32,9 @@ None on the headline metric (measurement only, < 1–2% overhead). The output is
 - [ ] Builds; existing tests pass.
 - [ ] The script produces a complete results folder per the contract, with `null` only where a metric doesn't exist yet (listed in the report).
 - [ ] **Two** baseline runs by the runner, outcome `completed`, headline within `<10>%` of each other.
-- [ ] Reference canary outputs saved and confirmed by the human.
-- [ ] The shared resource is free after each run (evidence in the run folder).
+- [ ] Reference canary outputs saved and confirmed by the human. The lead records the confirmation as a dated line in this file's Log ("canary references confirmed by the human: <path>"); the verifier checks for that line.
+- [ ] The shared resource is free and the lock released after each run (evidence in the run folder).
+- [ ] Starting the script while a run holds the lock exits with code `75` and starts nothing (output of that check in the implementer's report).
 
 ## Notes for the runner
 

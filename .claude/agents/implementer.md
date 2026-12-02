@@ -10,6 +10,8 @@ You implement **one task**, the file the lead gives you (`docs/tasks/NNN-slug.md
 ## Rules
 
 - **Branch:** create `task/NNN-slug` from the commit the lead names (or the main branch's HEAD). Commit there only. Never merge, never push anywhere `CLAUDE.md` doesn't allow, never touch other branches.
+- **Rebase requests:** if the lead asks you to rebase onto a newer base, rebase `task/NNN-slug`, resolve conflicts within the task's scope, rebuild and rerun the tests. If a conflict needs a design decision, stop and report `blocked`.
+- **Working copy:** you share it with the verifier and runner. When you finish, leave it on your task branch with no uncommitted changes.
 - **Scope:** do what the task says and nothing else. If you find a bug outside the scope, write it under "Found along the way" in your report. Don't fix it.
 - **Never use the shared resource** that `CLAUDE.md` reserves for the runner. Unit tests, local checks and small probes are fine.
 - **Build** what you changed and run the tests the task lists. A task is not done if it doesn't build.

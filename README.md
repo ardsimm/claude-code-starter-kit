@@ -15,8 +15,8 @@ Long contexts degrade: compaction drops details, and attention spreads over stal
 | **lead** | the main session (`docs/agents/lead.md`) | picks and writes tasks, delegates, reads verdicts, merges, talks to the human | writes code, reads raw logs, accepts a claim without evidence |
 | **implementer** | `.claude/agents/implementer.md` | one task on its own branch; builds; unit tests and probes | runs the expensive system (game, cluster, hardware), merges, widens scope |
 | **runner** | `.claude/agents/runner.md` | the only one allowed to run the expensive/shared resource; follows the benchmark contract; writes results to disk | edits code, interprets numbers |
-| **verifier** | `.claude/agents/verifier.md` | checks one task against its Definition of Done from artifacts only (diff, build, results) | edits files (tools are denied), trusts the implementer's summary |
-| **researcher** | `.claude/agents/researcher.md` | answers one bounded question by reading sources, with citations | edits anything |
+| **verifier** | `.claude/agents/verifier.md` | checks one task against its Definition of Done from artifacts only (diff, build, results) | edits files (no Edit/Write tools; Bash is read-only by instruction, see below), trusts the implementer's summary |
+| **researcher** | `.claude/agents/researcher.md` | answers one bounded question by reading sources, with citations | edits anything (same caveat as the verifier) |
 
 ## The loop
 
@@ -28,11 +28,12 @@ lead: pick next task from docs/tasks/README.md (write it from TEMPLATE.md if nee
   ├─► runner(task, bench spec)   → results/<run-id>/summary.json
   └─► verifier(task, results)    → PASS / FAIL against the DoD, with evidence
         │
-        ├─ PASS → merge, update task index + scoreboard + handoff
+        ├─ PASS → merge if clean, update task index + scoreboard + handoff
+        │         (conflict or stale base → implementer rebases → static verifier again)
         └─ FAIL → retry with the verdict, rewrite the task, or drop it (and write why)
 ```
 
-The researcher runs in parallel whenever a question comes up.
+The implementer, verifier and runner share the working copy, so they run one after another. The researcher only reads, so it runs in parallel whenever a question comes up.
 
 ## Principles
 
@@ -43,7 +44,7 @@ The researcher runs in parallel whenever a question comes up.
 5. **A fixed benchmark is the scoreboard.** Same scene, same window, same output format, every time. Two baseline runs must agree within a set tolerance before anything is compared to them.
 6. **Stop rule.** Two consecutive tasks that fix symptoms without moving the benchmark → stop and write a note for the human.
 7. **Design stays with humans and the lead.** Subagents get bounded execution. Architecture questions are written up for the human and outside review, not handed to an implementer.
-8. **Serialize shared resources.** If there's one GPU, one test rig or one production-like environment, only the runner touches it, one run at a time.
+8. **Serialize shared resources.** If there's one GPU, one test rig or one production-like environment, only the runner touches it, one run at a time. The benchmark script takes a lock, so this holds even when an instruction is missed.
 
 ## Layout
 
@@ -69,17 +70,18 @@ docs/handoff.md                end-of-session notes, newest first
 1. Copy the files into your repository's root (merge `CLAUDE.md` with yours if you already have one).
 2. Fill in the `<placeholders>`:
    - `CLAUDE.md`: your hard rules (what needs human approval, what must never be written, which shared resource only the runner may use), your build/test commands, where your docs live.
-   - `docs/agents/benchmark.md`: the scenario, the window, the `summary.json` fields, the correctness canary, the stop limits. Keep the rule that unknown fields are `null`, never `0`.
+   - `docs/agents/benchmark.md`: the scenario, the window, the `summary.json` fields, the correctness canary, the lock file, the stop limits, how to clean up after a dead run. Keep the rule that unknown fields are `null`, never `0`.
    - `docs/tasks/001-benchmark.md`: script names, tolerances, the results folder.
    The report formats in `.claude/agents/` and `TEMPLATE.md` also use `<...>`: those are filled by the agents at run time, leave them.
-3. Start Claude Code in the repo, run `/agents` to confirm the four subagents are loaded, and tell the main session: *"You are the lead. Follow docs/agents/lead.md. Start with docs/tasks/README.md."*
+3. Start Claude Code in the repo, ask it to list the subagents it can use, and check that `implementer`, `runner`, `verifier` and `researcher` are among them. (Older versions also had an `/agents` wizard; it has since been removed.) Then tell the main session: *"You are the lead. Follow docs/agents/lead.md. Start with docs/tasks/README.md."*
 4. Let task 001 finish before anything else. Without a repeatable benchmark, the verifier has nothing objective to check.
 
 ## Requirements and notes
 
 - **Claude Code with custom subagents** (`.claude/agents/*.md`). Frontmatter fields used: `name`, `description`, `tools`, `disallowedTools`, `maxTurns`. Check your version's subagent docs if a field is ignored.
 - **Notifications:** `lead.md` tells the lead to notify the human when a decision is needed. Point it at whatever channel you have (a push-notification tool, a chat message), or remove that section.
-- **Worktree isolation is off on purpose.** The original project builds against large untracked dependencies, so a fresh worktree doesn't build. If yours does, add `isolation: worktree` to the implementer and run implementers in parallel.
+- **Read-only is by instruction, not enforced.** The verifier and researcher have no Edit or Write tool, but they do have Bash, which can still write files (`sed -i`, redirects). Their instructions forbid that. If you need a hard guarantee, add a `PreToolUse` hook on Bash for those agents that rejects writing commands, or run them in a separate read-only checkout.
+- **Worktree isolation is off on purpose.** The original project builds against large untracked dependencies, so a fresh worktree doesn't build. As a result the implementer, verifier and runner all check out branches in one working copy and must run one at a time. If a fresh worktree builds for you, add `isolation: worktree` to the implementer (and the verifier) and run them in parallel.
 - **Cost.** Every subagent starts cold and re-reads code and docs. This uses noticeably more tokens than a single session. It pays off for independent verification and for research. It doesn't for chains of tiny edits.
 - **The verifier is only as good as the Definition of Done.** Vague DoD items ("works better") pass or fail at random. Write items a stranger could check from files.
 

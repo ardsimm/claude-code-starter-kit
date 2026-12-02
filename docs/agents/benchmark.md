@@ -39,11 +39,25 @@ Also in the folder: the raw logs, any periodic samples (e.g. per-thread CPU time
 
 `<one check a human or script can do quickly that catches the most likely silent breakage: reference output comparison, golden images, checksums, a known-tricky case>`. A wrong canary fails the run, whatever the numbers say.
 
+## The lock
+
+The benchmark script holds an exclusive lock on `<lock file, e.g. /var/lock/<project>-bench.lock>` for the whole run (e.g. `exec 9>"$LOCK"; flock -n 9 || exit 75`), and writes its PID and run id into `<lock file>.owner`. If the lock is held, the script exits at once with code `75` and starts nothing. The lock is the only way to start the shared resource: this is what makes "one run at a time" true, not just a rule.
+
 ## Limits: when the runner stops early
 
 - Hang: no progress for `<time>`.
 - Resources: `<memory, disk, temperature... thresholds>`.
-- Always: leave the shared resource free afterwards.
+- Always: leave the shared resource free and the lock released afterwards.
+
+## Leftovers: cleaning up after a dead run
+
+A run is dead when the PID in `<lock file>.owner` no longer exists. Then, and only then:
+
+1. Stop what it left behind: `<processes, jobs, containers, device state, and how to stop each>`.
+2. Check the resource is free: `<command that shows it>`.
+3. Note the run id and what was cleaned in the next run's report.
+
+If the owner PID is still alive, it is not a leftover: don't touch it.
 
 ## Reference points
 

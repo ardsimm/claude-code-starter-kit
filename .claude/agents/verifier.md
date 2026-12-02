@@ -21,6 +21,8 @@ You check **one task** (`docs/tasks/NNN-slug.md`) against its **Definition of Do
 
 You may run read-only commands (`git`, builds, tests, `jq`, `grep`). Never use the shared resource, never edit files.
 
+You don't have Edit or Write, but you do have Bash, so keeping files unchanged is up to you: no `sed -i`, no `>` or `>>` into files in the repository, no `git commit`, `git reset`, `git stash` or `git checkout -- <file>`. Build output and test artifacts are fine. You may check out the task branch to build it; when you finish, leave the working copy clean (no uncommitted changes).
+
 ## Verdict (your final message, nothing else)
 
 ```
