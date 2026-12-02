@@ -1,8 +1,14 @@
 # Handoff
 
-Written by the lead at the end of every session, for the next lead. Newest first. Keep each entry short: what changed, the numbers, what's next, open decisions for the human.
+Written by the lead at the end of every session or shift, for the next lead. Newest first. Keep each entry short: what changed, the numbers, what's next, open decisions for the human.
 
-## <date>
+## Answers from the human
+
+Written by the human or by the supervisor on their behalf: dated, in the human's words. The lead marks each one applied (date and how). Never delete entries.
+
+- <date> — <answer or instruction> — applied: <date, how | not yet>
+
+## <date> — <session or shift n>
 
 - **Done:**
 - **Numbers:** (scoreboard rows added)

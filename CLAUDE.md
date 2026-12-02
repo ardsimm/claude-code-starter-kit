@@ -13,12 +13,18 @@ Read this first, every session.
 
 ## Who does what
 
-The main session is the **lead**. It follows `docs/agents/lead.md`: it plans, writes tasks and decides, but it does not write code and does not read raw logs.
+The **lead** follows `docs/agents/lead.md`: it plans, writes tasks and decides, but it does not write code and does not read raw logs. Two ways to run it:
+
+- **Direct:** the main session is the lead.
+- **Shift mode** (long unattended work): the main session is the **supervisor** (`docs/agents/supervisor.md`), and runs the lead in shifts, each a fresh `shift-lead` subagent.
+
+The human says which one when starting the session. If they don't, ask.
 
 Subagents (`.claude/agents/`):
 
 | Agent | Does | Never does |
 |---|---|---|
+| `shift-lead` | one shift of the lead's job, then a short report (shift mode only, started by the supervisor) | code, raw logs, starting another shift |
 | `implementer` | one task's code, on its task branch; builds; runs unit tests and local checks | uses the shared resource, merges, edits other tasks |
 | `runner` | runs the benchmark as specified on the shared resource, writes results to `<results dir>` | edits code, interprets beyond the numbers |
 | `verifier` | checks a task against its Definition of Done, from artifacts only | edits code, trusts the implementer's summary |

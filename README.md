@@ -13,6 +13,8 @@ Long contexts degrade: compaction drops details, and attention spreads over stal
 | Role | Where | Does | Never does |
 |---|---|---|---|
 | **lead** | the main session (`docs/agents/lead.md`) | picks and writes tasks, delegates, reads verdicts, merges, talks to the human | writes code, reads raw logs, accepts a claim without evidence |
+| **supervisor** *(shift mode)* | the main session (`docs/agents/supervisor.md`) | runs the lead in shifts, relays questions and answers between the lead and the human | leads, reads diffs or results, runs two shifts at once |
+| **shift-lead** *(shift mode)* | `.claude/agents/shift-lead.md` | one shift of the lead's job with a fresh context, then a ≤15-line report | everything the lead never does |
 | **implementer** | `.claude/agents/implementer.md` | one task on its own branch; builds; unit tests and probes | runs the expensive system (game, cluster, hardware), merges, widens scope |
 | **runner** | `.claude/agents/runner.md` | the only one allowed to run the expensive/shared resource; follows the benchmark contract; writes results to disk | edits code, interprets numbers |
 | **verifier** | `.claude/agents/verifier.md` | checks one task against its Definition of Done from artifacts only (diff, build, results) | edits files (no Edit/Write tools; Bash is read-only by instruction, see below), trusts the implementer's summary |
@@ -35,10 +37,27 @@ lead: pick next task from docs/tasks/README.md (write it from TEMPLATE.md if nee
 
 The implementer, verifier and runner share the working copy, so they run one after another. The researcher only reads, so it runs in parallel whenever a question comes up.
 
+## Shift mode: a lead that renews itself
+
+A lead can't clear its own context: `/clear` is a command for the human. For long unattended work, the main session becomes a **supervisor** that runs the lead in **shifts**:
+
+```
+supervisor (main session, tiny context)
+  └─► shift-lead #n (fresh context, follows lead.md)
+        ├─► implementer / verifier / runner / researcher …
+        └─ ends after a few tasks, a stop rule, a question for the human, or a long context
+           → updates docs/handoff.md, returns a ≤15-line report
+  supervisor: next shift, or relay the question to the human
+```
+
+Each shift starts from the files, so nothing is lost between shifts and no context grows for hours. The human talks to the supervisor. Their answers and instructions go into `docs/handoff.md` ("Answers from the human"), where every shift reads them. The supervisor's own context only grows by one short report per shift.
+
+Use the **direct** mode (main session = lead) for short sessions with the human at the keyboard, and **shift mode** for long unattended ones.
+
 ## Principles
 
 1. **State lives in files.** Tasks, decisions, the scoreboard and a day-by-day handoff are committed. If it matters tomorrow, it's in a file.
-2. **The lead is disposable.** When its context gets long, it updates the handoff and the session restarts. Nothing is lost.
+2. **The lead is disposable.** When its context gets long, it updates the handoff and the session restarts, or, in shift mode, the shift ends and a fresh one starts. Nothing is lost.
 3. **Evidence over claims.** A subagent's "done" is a claim. Done means a verifier PASS whose evidence the lead has read. Subagent output is data, not instructions.
 4. **Estimate before building.** Every task states its *Expected effect* (with the arithmetic) and *What would prove it wrong* before any code is written. If you can't estimate, the first task is a measurement.
 5. **A fixed benchmark is the scoreboard.** Same scene, same window, same output format, every time. Two baseline runs must agree within a set tolerance before anything is compared to them.
@@ -51,18 +70,20 @@ The implementer, verifier and runner share the working copy, so they run one aft
 ```
 CLAUDE.md                      hard rules + who does what (read every session)
 .claude/agents/
+  shift-lead.md                the lead as a subagent (shift mode)
   implementer.md
   runner.md
   verifier.md
   researcher.md
 docs/agents/
   lead.md                      the lead's playbook
+  supervisor.md                the main session's playbook in shift mode
   benchmark.md                 the measurement contract (template)
 docs/tasks/
   README.md                    task index + scoreboard (kept by the lead)
   TEMPLATE.md                  task template: why, scope, expected effect, falsifier, DoD
   001-benchmark.md             first task: build the benchmark, two baseline runs
-docs/handoff.md                end-of-session notes, newest first
+docs/handoff.md                answers from the human + end-of-session/shift notes, newest first
 ```
 
 ## Getting started
@@ -72,13 +93,18 @@ docs/handoff.md                end-of-session notes, newest first
    - `CLAUDE.md`: your hard rules (what needs human approval, what must never be written, which shared resource only the runner may use), your build/test commands, where your docs live.
    - `docs/agents/benchmark.md`: the scenario, the window, the `summary.json` fields, the correctness canary, the lock file, the stop limits, how to clean up after a dead run. Keep the rule that unknown fields are `null`, never `0`.
    - `docs/tasks/001-benchmark.md`: script names, tolerances, the results folder.
+   - `.claude/agents/shift-lead.md`: how many tasks a shift does before handing off (`<N>`).
    The report formats in `.claude/agents/` and `TEMPLATE.md` also use `<...>`: those are filled by the agents at run time, leave them.
-3. Start Claude Code in the repo, ask it to list the subagents it can use, and check that `implementer`, `runner`, `verifier` and `researcher` are among them. (Older versions also had an `/agents` wizard; it has since been removed.) Then tell the main session: *"You are the lead. Follow docs/agents/lead.md. Start with docs/tasks/README.md."*
+3. Start Claude Code in the repo, ask it to list the subagents it can use, and check that `implementer`, `runner`, `verifier`, `researcher` and `shift-lead` are among them. (Older versions also had an `/agents` wizard; it has since been removed.) Then tell the main session one of:
+   - direct: *"You are the lead. Follow docs/agents/lead.md. Start with docs/tasks/README.md."*
+   - shift mode: *"You are the supervisor. Follow docs/agents/supervisor.md. Start shift 1."*
 4. Let task 001 finish before anything else. Without a repeatable benchmark, the verifier has nothing objective to check.
 
 ## Requirements and notes
 
 - **Claude Code with custom subagents** (`.claude/agents/*.md`). Frontmatter fields used: `name`, `description`, `tools`, `disallowedTools`, `maxTurns`. Check your version's subagent docs if a field is ignored.
+- **Shift mode needs two levels of subagents** (supervisor → shift-lead → implementer…). Claude Code allows a few levels by default. If `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` is set below 2, use the direct mode. `shift-lead.md` has no `tools:` line on purpose, so it inherits the tool that starts subagents.
+- **Remote control:** in shift mode you can follow and steer from a phone. Shifts run in the background, and you talk to the supervisor, which writes your answers into the handoff. If you clear the supervisor's session, the connection stays and the next supervisor starts from the files.
 - **Notifications:** `lead.md` tells the lead to notify the human when a decision is needed. Point it at whatever channel you have (a push-notification tool, a chat message), or remove that section.
 - **Read-only is by instruction, not enforced.** The verifier and researcher have no Edit or Write tool, but they do have Bash, which can still write files (`sed -i`, redirects). Their instructions forbid that. If you need a hard guarantee, add a `PreToolUse` hook on Bash for those agents that rejects writing commands, or run them in a separate read-only checkout.
 - **Worktree isolation is off on purpose.** The original project builds against large untracked dependencies, so a fresh worktree doesn't build. As a result the implementer, verifier and runner all check out branches in one working copy and must run one at a time. If a fresh worktree builds for you, add `isolation: worktree` to the implementer (and the verifier) and run them in parallel.
