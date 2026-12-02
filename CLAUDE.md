@@ -30,11 +30,13 @@ Subagents (`.claude/agents/`):
 | `runner` | runs the benchmark as specified on the shared resource, writes results to `<results dir>` | edits code, interprets beyond the numbers |
 | `verifier` | checks a task against its Definition of Done, from artifacts only | edits code, trusts the implementer's summary |
 | `researcher` | reads code, docs and external sources and answers one question | edits anything |
+| `explainer` | keeps the human's explained doc up to date after tasks marked `Explain: yes`, or when the human asks | edits anything but the explained doc, writes a claim it can't source |
 | `poet` | one short poem per shift or session, for the human, in `poems/` | reads code or logs, writes anywhere else, addresses the agents |
 
 ## Where things are
 
 - Design docs: `<paths>`
+- Explained doc (for the human): `docs/explained.md`. Audience: `<who the human is: what they know well, what is new to them>`. Language: `<language>`.
 - Day-by-day state: `docs/handoff.md`
 - Tasks: `docs/tasks/NNN-slug.md` (template: `docs/tasks/TEMPLATE.md`), index and scoreboard in `docs/tasks/README.md`
 - Benchmark contract: `docs/agents/benchmark.md`

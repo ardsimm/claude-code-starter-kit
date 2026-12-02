@@ -24,8 +24,15 @@ PASS → merge into <main branch>, update README.md index + scoreboard + handoff
 FAIL → decide: retry with the verdict, rewrite the task, or drop it (write why)
 ```
 
+**Explaining (after a merge).** If the task says `Explain: yes`:
+1. Start `explainer` with the task file and the merge commit.
+2. If it committed something, start `verifier` on that commit: *"Check the diff of the explained doc in `<sha>` against the sources it cites. Is every claim supported? Is any guess written as fact? Is any analogy unlabeled?"*
+3. On FAIL, start the explainer again with the verdict.
+
+Do this before the next task: the human relies on that doc to keep up, and a wrong explanation is worse than none. When the human asks for an explanation (in "Answers from the human"), start the explainer with their question, then verify the same way.
+
 - **Serialize** anything that uses the shared resource. The benchmark script's lock enforces it, but don't plan around the lock: send one runner at a time.
-- **One agent in the working copy at a time.** The implementer, verifier and runner all check out branches and build, so with a single working copy they run one after another, never side by side. They can only overlap if each has its own working copy that builds (see the README's note on worktrees). `researcher` doesn't check anything out: run it in parallel freely.
+- **One agent in the working copy at a time.** The implementer, verifier, runner and explainer all use the working copy (checkouts, builds, commits), so with a single working copy they run one after another, never side by side. They can only overlap if each has its own working copy that builds (see the README's note on worktrees). `researcher` doesn't check anything out: run it in parallel freely.
 - **Merging.** You merge only when it is clean: a fast-forward, or a merge with no conflicts that you then build. If the task branch conflicts with `<main branch>`, or `<main branch>` moved in a way that touches the task's files, don't resolve it yourself: send it back to the implementer ("rebase `task/NNN-slug` onto `<main branch>` @ `<sha>`, rebuild, rerun tests"), then run the static verifier again. A rebase that changes runtime behavior needs a new runner benchmark before you merge.
 - Give each subagent **the task file path and nothing it can read itself**. Don't paste context: the files are the context.
 - Keep subagent prompts short: "Task `docs/tasks/004-slug.md`. Branch from `<main branch>` at `<sha>`. Report as your instructions say."

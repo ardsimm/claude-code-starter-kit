@@ -3,6 +3,7 @@
 **Status:** draft | ready | in progress | verifying | done | dropped (why)
 **Base:** `<main branch>` @ `<sha>`    **Branch:** `task/NNN-slug`
 **Depends on:** <task numbers, or none>
+**Explain:** yes | no (yes when the task introduces or changes a concept, a mechanism or the design; no for fixes, renames, counters)
 
 ## Why
 

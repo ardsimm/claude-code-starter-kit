@@ -15,6 +15,7 @@ Long contexts degrade: compaction drops details, and attention spreads over stal
 | **lead** | the main session (`docs/agents/lead.md`) | picks and writes tasks, delegates, reads verdicts, merges, talks to the human | writes code, reads raw logs, accepts a claim without evidence |
 | **supervisor** *(shift mode)* | the main session (`docs/agents/supervisor.md`) | runs the lead in shifts, relays questions and answers between the lead and the human | leads, reads diffs or results, runs two shifts at once |
 | **shift-lead** *(shift mode)* | `.claude/agents/shift-lead.md` | one shift of the lead's job with a fresh context, then a ≤15-line report | everything the lead never does |
+| **explainer** | `.claude/agents/explainer.md` | after tasks marked `Explain: yes`, updates `docs/explained.md` for the human: what's new, the notions, paths abandoned, questions worth asking | edits anything else, writes a claim it can't source |
 | **poet** *(optional)* | `.claude/agents/poet.md` | one short poem per shift for the human, in `poems/`: a logbook in verse | is read by any agent |
 | **implementer** | `.claude/agents/implementer.md` | one task on its own branch; builds; unit tests and probes | runs the expensive system (game, cluster, hardware), merges, widens scope |
 | **runner** | `.claude/agents/runner.md` | the only one allowed to run the expensive/shared resource; follows the benchmark contract; writes results to disk | edits code, interprets numbers |
@@ -55,6 +56,16 @@ Each shift starts from the files, so nothing is lost between shifts and no conte
 
 Use the **direct** mode (main session = lead) for short sessions with the human at the keyboard, and **shift mode** for long unattended ones.
 
+## The explainer: staying in control of your own project
+
+The risk with agents doing the work is that the project moves on and the human no longer understands it, so they can't direct it or notice a wrong turn. After every task that introduces or changes a concept, the lead starts the `explainer`. It updates `docs/explained.md`:
+- **What's new**, so the human reads the change, not the whole doc;
+- the notions, built up from the basics;
+- **Paths we tried**: what was abandoned and why;
+- **Questions worth asking**: the assumptions the design rests on, and what would break if one were false.
+
+Every claim cites its source, and a verifier checks the update against those sources, because the human uses this doc to catch mistakes and a wrong explanation would hide them.
+
 ## The poet (optional, for fun)
 
 At the end of each shift the supervisor starts a small `poet` agent (a cheap model) that turns the shift report into a short poem in `poems/`. The poems are for the human: a logbook in verse to read in the morning. **No agent ever reads them.** Reading a poem mid-task wouldn't rest an agent (agents don't tire, and long context is what degrades them), it would just add noise. The poet follows the same rules as everyone: truthful to the report, no forbidden names, no instructions to anyone. Delete `poet.md` and the two lines that call it if you don't want it.
@@ -76,6 +87,7 @@ At the end of each shift the supervisor starts a small `poet` agent (a cheap mod
 CLAUDE.md                      hard rules + who does what (read every session)
 .claude/agents/
   shift-lead.md                the lead as a subagent (shift mode)
+  explainer.md                 keeps docs/explained.md up to date for the human
   poet.md                      optional: a poem per shift, for the human
   implementer.md
   runner.md
@@ -89,6 +101,7 @@ docs/tasks/
   README.md                    task index + scoreboard (kept by the lead)
   TEMPLATE.md                  task template: why, scope, expected effect, falsifier, DoD
   001-benchmark.md             first task: build the benchmark, two baseline runs
+docs/explained.md              the project explained for the human (kept by the explainer)
 docs/handoff.md                answers from the human + end-of-session/shift notes, newest first
 ```
 
@@ -100,6 +113,7 @@ docs/handoff.md                answers from the human + end-of-session/shift not
    - `docs/agents/benchmark.md`: the scenario, the window, the `summary.json` fields, the correctness canary, the lock file, the stop limits, how to clean up after a dead run. Keep the rule that unknown fields are `null`, never `0`.
    - `docs/tasks/001-benchmark.md`: script names, tolerances, the results folder.
    - `.claude/agents/shift-lead.md`: how many tasks a shift does before handing off (`<N>`).
+   - `CLAUDE.md`: the explained doc's audience and language (who you are, what you already know). Then fill Part 1 of `docs/explained.md`, or let the explainer write it as its first job.
    - `.claude/agents/poet.md`: the poems' language. Add `poems/` to your `.gitignore` (the implementer, verifier and runner expect a clean working copy, and poems arrive while they work).
    The report formats in `.claude/agents/` and `TEMPLATE.md` also use `<...>`: those are filled by the agents at run time, leave them.
 3. Start Claude Code in the repo, ask it to list the subagents it can use, and check that `implementer`, `runner`, `verifier`, `researcher` and `shift-lead` are among them. (Older versions also had an `/agents` wizard; it has since been removed.) Then tell the main session one of:
